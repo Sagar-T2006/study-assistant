@@ -1,0 +1,20 @@
+# Web framework to run our Python server and API endpoints
+Flask>=3.0.0
+
+# Reads secret keys and model names from the .env file
+python-dotenv>=1.0.0
+
+# Sends HTTP requests from Flask to AI providers (Gemini, Groq, OpenRouter)
+requests>=2.31.0
+
+# Uses the Windows/macOS certificate store so HTTPS works behind antivirus or school/work Wi-Fi
+truststore>=0.10.0
+
+# Protects our free AI quota by limiting requests per IP address
+Flask-Limiter>=3.5.0
+
+# Production web server used when deploying for free (e.g. on Render)
+gunicorn>=21.2.0
+
+# Extracts text from uploaded PDF files
+pypdf>=4.0.0

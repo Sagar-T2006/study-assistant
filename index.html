@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Assistant</title>
+
+  <!-- Custom Study Assistant icon (favicon) shown on the browser tab -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M16 20c6-2 12-1 16 3 4-4 10-5 16-3v24c-6-2-12-1-16 3-4-4-10-5-16-3V20z' fill='%23ffffff'/%3E%3Cpath d='M32 23v24' stroke='%234f46e5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='49' cy='15' r='5' fill='%23facc15'/%3E%3C/svg%3E"
+  >
+
+  <!-- Tell the browser we support both light and dark themes -->
+  <meta name="color-scheme" content="light dark">
+
+  <!-- Tiny script to apply saved theme immediately before the page paints (prevents white flash) -->
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("color-scheme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedTheme;
+      }
+    } catch (err) {
+      // Ignore storage errors if browser blocks localStorage
+    }
+  </script>
+
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top header: app title + light/dark mode toggle -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">📚</span>
+        <div>
+          <h1>Study Assistant</h1>
+          <p class="subtitle">Turn messy notes into summaries, flashcards, and quizzes</p>
+        </div>
+      </div>
+
+      <!-- Theme toggle button (cycles between light and dark override / system default) -->
+      <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle color theme">
+        <span class="theme-label-dark">🌙 Dark mode</span>
+        <span class="theme-label-light">☀️ Light mode</span>
+      </button>
+    </header>
+
+    <!-- Main centered card container -->
+    <main class="main-card">
+      <!-- Shared Notes Input Section (always visible above tabs) -->
+      <section class="notes-section" aria-labelledby="notes-heading">
+        <div class="notes-header">
+          <label id="notes-heading" for="notes-input" class="section-label">
+            Your Study Notes
+          </label>
+          <!-- Live character counter -->
+          <span id="char-counter" class="char-counter" aria-live="polite">
+            0 / 25,000 characters
+          </span>
+        </div>
+
+        <textarea
+          id="notes-input"
+          name="notes"
+          rows="7"
+          placeholder="Paste your notes or tables here, or upload a .pdf, .csv, .txt, or .md file below..."
+          aria-describedby="notes-limit-msg privacy-notice"
+        ></textarea>
+
+        <!-- File upload bar (.pdf, .csv, .txt, .md) -->
+        <div class="upload-bar">
+          <input
+            type="file"
+            id="file-upload"
+            accept=".txt,.md,.csv,.pdf"
+            class="visually-hidden"
+          >
+          <button type="button" id="upload-btn" class="btn btn-secondary btn-sm">
+            📄 Upload file (.pdf, .csv, .txt, .md)
+          </button>
+          <button type="button" id="clear-notes-btn" class="btn btn-secondary btn-sm">
+            🧹 Clear notes
+          </button>
+          <span id="upload-status" class="helper-text" role="status" aria-live="polite"></span>
+        </div>
+
+        <!-- Friendly warning shown only when notes go past 25,000 characters -->
+        <p id="notes-limit-msg" class="field-error" role="alert" hidden>
+          Your notes are over the 25,000-character limit. Please shorten them a little before generating.
+        </p>
+
+        <!-- Shared AI Model selector + privacy notice -->
+        <div class="notes-footer">
+          <p id="privacy-notice" class="privacy-notice">
+            🔒 Don't paste private information. Free AI services may use submitted text.
+          </p>
+
+          <div class="model-picker">
+            <label for="model-select" class="model-label">AI Model:</label>
+            <select id="model-select" name="model">
+              <option value="auto">Auto (Best available)</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="groq">Groq</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs: Summary, Flashcards, Quiz, Timer -->
+      <div class="tabs-wrapper">
+        <div class="tablist" role="tablist" aria-label="Study tools">
+          <button
+            type="button"
+            role="tab"
+            id="tab-summary"
+            aria-selected="true"
+            tabindex="0"
+            data-panel="panel-summary"
+          >
+            📝 Summary
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-flashcards"
+            aria-selected="false"
+            tabindex="-1"
+            data-panel="panel-flashcards"
+          >
+            🗂️ Flashcards
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-quiz"
+            aria-selected="false"
+            tabindex="-1"
+            data-panel="panel-quiz"
+          >
+            ✅ Quiz
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-timer"
+            aria-selected="false"
+            tabindex="-1"
+            data-panel="panel-timer"
+          >
+            ⏱️ Timer
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-paper"
+            aria-selected="false"
+            tabindex="-1"
+            data-panel="panel-paper"
+          >
+            📄 Question Paper
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Panels (inactive panels start hidden in HTML) -->
+      <div class="panels-container">
+        <!-- 1. Summary Panel -->
+        <section
+          id="panel-summary"
+          role="tabpanel"
+          aria-labelledby="tab-summary"
+          tabindex="0"
+        >
+          <div class="panel-body">
+            <div class="panel-actions">
+              <button type="button" id="summarize-btn" class="btn btn-primary">
+                ✨ Summarize
+              </button>
+              <span class="helper-text">Choose how detailed your summary should be below.</span>
+            </div>
+
+            <!-- Summary length & optional examples controls -->
+            <div class="summary-controls">
+              <div class="control-group">
+                <label for="summary-length" class="model-label">Summary style:</label>
+                <select id="summary-length" name="summary_length">
+                  <option value="short">Quick bullets (5–7 points)</option>
+                  <option value="topic_3">3-line summary per topic</option>
+                  <option value="detailed">Detailed guide per topic</option>
+                </select>
+              </div>
+
+              <label class="checkbox-control" for="include-examples">
+                <input type="checkbox" id="include-examples" name="include_examples">
+                <span>Include Example section</span>
+              </label>
+            </div>
+
+            <!-- Loading spinner shown while waiting for the AI -->
+            <div id="summary-loading" class="loading-row" role="status" aria-live="polite" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Generating your summary...</span>
+            </div>
+
+            <!-- Friendly error message area -->
+            <p id="summary-error" class="field-error" role="alert" hidden></p>
+
+            <!-- Summary results container -->
+            <div id="summary-output" class="result-box placeholder-box">
+              <p class="muted">Paste your notes above, pick Gemini or Groq (or Auto), and click Summarize.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Flashcards Panel -->
+        <section
+          id="panel-flashcards"
+          role="tabpanel"
+          aria-labelledby="tab-flashcards"
+          hidden="until-found"
+        >
+          <div class="panel-body">
+            <div class="panel-actions">
+              <button type="button" id="flashcards-btn" class="btn btn-primary">
+                🗂️ Make flashcards
+              </button>
+              <span class="helper-text">Generates 8 interactive flip cards from your notes.</span>
+            </div>
+
+            <!-- Loading spinner for flashcards -->
+            <div id="flashcards-loading" class="loading-row" role="status" aria-live="polite" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Creating 8 flashcards...</span>
+            </div>
+
+            <!-- Friendly error message area -->
+            <p id="flashcards-error" class="field-error" role="alert" hidden></p>
+
+            <!-- Flashcard deck container -->
+            <div id="flashcards-output" class="result-box placeholder-box">
+              <p class="muted">Paste your notes above and click Make flashcards to create 8 study cards.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Quiz Panel -->
+        <section
+          id="panel-quiz"
+          role="tabpanel"
+          aria-labelledby="tab-quiz"
+          hidden="until-found"
+        >
+          <div class="panel-body">
+            <div class="panel-actions">
+              <button type="button" id="quiz-btn" class="btn btn-primary">
+                ✅ Start quiz
+              </button>
+              <span class="helper-text">Creates 5 multiple-choice questions with explanations.</span>
+            </div>
+
+            <!-- Loading spinner for quiz -->
+            <div id="quiz-loading" class="loading-row" role="status" aria-live="polite" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Building your 5-question quiz...</span>
+            </div>
+
+            <!-- Friendly error message area -->
+            <p id="quiz-error" class="field-error" role="alert" hidden></p>
+
+            <!-- Quiz container -->
+            <div id="quiz-output" class="result-box placeholder-box">
+              <p class="muted">Paste your notes above and click Start quiz to test what you learned.</p>
+            </div>
+
+            <!-- Saved recent quiz scores (loaded from localStorage) -->
+            <div id="saved-scores-box" class="saved-scores" hidden>
+              <h3 class="saved-scores-title">Recent Saved Quiz Scores</h3>
+              <ul id="saved-scores-list" class="saved-scores-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Timer Panel -->
+        <section
+          id="panel-timer"
+          role="tabpanel"
+          aria-labelledby="tab-timer"
+          hidden="until-found"
+        >
+          <div class="panel-body">
+            <div class="timer-card result-box">
+              <!-- Switch between 25m Focus and 5m Break -->
+              <div class="timer-modes" role="group" aria-label="Timer mode">
+                <button type="button" id="mode-focus-btn" class="btn btn-secondary is-active-mode">
+                  🎯 Focus (25 min)
+                </button>
+                <button type="button" id="mode-break-btn" class="btn btn-secondary">
+                  ☕ Break (5 min)
+                </button>
+              </div>
+
+              <p id="timer-mode-label" class="timer-mode-label">Focus Session</p>
+              <div id="timer-display" class="timer-display" aria-live="off">25:00</div>
+              <p id="timer-status" class="timer-status" role="status" aria-live="polite">
+                Ready to start studying.
+              </p>
+
+              <!-- Start, Pause, Reset, and Test Sound controls -->
+              <div class="timer-controls">
+                <button type="button" id="timer-start-btn" class="btn btn-primary">
+                  ▶ Start
+                </button>
+                <button type="button" id="timer-pause-btn" class="btn btn-secondary" disabled>
+                  ⏸ Pause
+                </button>
+                <button type="button" id="timer-reset-btn" class="btn btn-secondary">
+                  ↺ Reset
+                </button>
+                <button type="button" id="timer-sound-btn" class="btn btn-secondary">
+                  🔔 Test sound
+                </button>
+              </div>
+
+              <!-- Custom focus & break duration controls -->
+              <form id="timer-custom-form" class="timer-custom-form">
+                <div class="timer-custom-field">
+                  <label for="custom-focus-mins">Focus (min)</label>
+                  <input
+                    type="number"
+                    id="custom-focus-mins"
+                    name="focus_minutes"
+                    min="1"
+                    max="120"
+                    value="25"
+                    inputmode="numeric"
+                  >
+                </div>
+                <div class="timer-custom-field">
+                  <label for="custom-break-mins">Break (min)</label>
+                  <input
+                    type="number"
+                    id="custom-break-mins"
+                    name="break_minutes"
+                    min="1"
+                    max="60"
+                    value="5"
+                    inputmode="numeric"
+                  >
+                </div>
+                <button type="submit" id="timer-apply-btn" class="btn btn-secondary btn-sm">
+                  Apply times
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Question Paper Solver Panel -->
+        <section
+          id="panel-paper"
+          role="tabpanel"
+          aria-labelledby="tab-paper"
+          hidden="until-found"
+        >
+          <div class="panel-body">
+            <div class="paper-upload-card">
+              <input
+                type="file"
+                id="paper-image-input"
+                accept=".png,.jpg,.jpeg,.webp"
+                class="visually-hidden"
+              >
+              <div class="panel-actions">
+                <button type="button" id="paper-choose-btn" class="btn btn-secondary">
+                  🖼️ Upload question paper image
+                </button>
+                <span id="paper-file-name" class="helper-text">
+                  PNG, JPG, or WebP (max 10 MB). Uses a vision-capable model automatically.
+                </span>
+              </div>
+
+              <div id="paper-preview-wrap" class="paper-preview-wrap" hidden>
+                <img id="paper-preview" class="paper-preview" alt="Uploaded question paper preview">
+              </div>
+
+              <div class="paper-fields">
+                <div class="field-stack">
+                  <label for="paper-instructions" class="model-label">
+                    Extra instructions (optional):
+                  </label>
+                  <input
+                    type="text"
+                    id="paper-instructions"
+                    maxlength="500"
+                    placeholder="e.g., Answer all questions step by step, or Only solve Q2 and Q4"
+                  >
+                </div>
+
+                <label class="checkbox-control" for="paper-use-notes">
+                  <input type="checkbox" id="paper-use-notes" checked>
+                  <span>Use my study notes above as reference (if any)</span>
+                </label>
+              </div>
+
+              <div class="panel-actions paper-submit-row">
+                <button type="button" id="solve-paper-btn" class="btn btn-primary" disabled>
+                  🧠 Answer Questions
+                </button>
+              </div>
+            </div>
+
+            <div id="paper-loading" class="loading-row" role="status" aria-live="polite" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Reading question paper and writing answers...</span>
+            </div>
+
+            <p id="paper-error" class="field-error" role="alert" hidden></p>
+
+            <div id="paper-output" class="result-box placeholder-box">
+              <p class="muted">Upload a clear photo or screenshot of your question paper, then click Answer Questions.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer area with "Clear saved data" button -->
+    <footer class="app-footer">
+      <span>Your last notes, summary, and quiz scores are saved in this browser.</span>
+      <button type="button" id="clear-data-btn" class="btn btn-danger-outline">
+        🗑️ Clear saved data
+      </button>
+      <span id="clear-status" class="clear-status" role="status" aria-live="polite"></span>
+    </footer>
+  </div>
+
+  <!-- Floating AI Doubt Chatbot Button & Popup Window -->
+  <button
+    type="button"
+    id="chat-fab"
+    class="chat-fab"
+    aria-label="Open AI study doubt chatbot"
+    aria-expanded="false"
+    aria-controls="chat-widget"
+  >
+    <span aria-hidden="true">💬</span>
+    <span class="chat-fab-text">Ask AI</span>
+  </button>
+
+  <aside
+    id="chat-widget"
+    class="chat-widget"
+    role="dialog"
+    aria-label="Study Doubt AI Chatbot"
+    hidden
+  >
+    <header class="chat-header">
+      <div class="chat-title-group">
+        <span aria-hidden="true">🤖</span>
+        <div>
+          <h2 class="chat-title">Doubt Helper</h2>
+          <p class="chat-subtitle">Ask anything about your notes</p>
+        </div>
+      </div>
+
+      <div class="chat-header-actions">
+        <button type="button" id="chat-clear-btn" class="chat-icon-btn" title="Clear chat">
+          Clear
+        </button>
+        <button type="button" id="chat-close-btn" class="chat-icon-btn" aria-label="Close chatbot">
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <div id="chat-messages" class="chat-messages" role="log" aria-live="polite"></div>
+
+    <form id="chat-form" class="chat-form">
+      <label for="chat-input" class="visually-hidden">Ask your study doubt</label>
+      <textarea
+        id="chat-input"
+        name="question"
+        rows="2"
+        maxlength="1000"
+        placeholder="Ask a doubt (Enter to send)..."
+      ></textarea>
+      <button type="submit" id="chat-send-btn" class="btn btn-primary chat-send-btn">
+        Send
+      </button>
+    </form>
+  </aside>
+
+  <!-- Floating "Explain" button shown when user selects a word in a generated summary -->
+  <button
+    type="button"
+    id="explain-selection-btn"
+    class="explain-popover"
+    hidden
+  >
+    💡 Explain
+  </button>
+
+  <script src="/script.js"></script>
+</body>
+</html>
